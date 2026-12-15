@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Odds Arbitrage Dashboard</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* =========================================================
+     THEME TOKENS -- slate mid-tone (not light, not too dark)
+     ========================================================= */
+  :root {
+    --bg-1: #2c3446;
+    --bg-2: #252c3b;
+    --surface: #353f54;
+    --surface-2: #3d4861;
+    --surface-sunk: #283043;
+    --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --text: #eef2f8;
+    --text-muted: #b4bfd3;
+    --accent: #7c9cff;          /* primary / indigo-blue */
+    --accent-2: #5eead4;        /* competitions / teal */
+    --amber: #fbbf24;           /* bookmakers / amber */
+    --green: #4ade80;
+    --red: #f87171;
+    --radius: 14px;
+    --shadow: 0 6px 22px rgba(10, 14, 24, 0.28), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+    --shadow-hover: 0 12px 32px rgba(10, 14, 24, 0.36), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  }
+
+  body {
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(1100px 520px at 8% -8%, rgba(124, 156, 255, 0.20), transparent 60%),
+      radial-gradient(900px 480px at 100% 0%, rgba(94, 234, 212, 0.12), transparent 60%),
+      linear-gradient(180deg, var(--bg-1) 0%, var(--bg-2) 100%);
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+
+  /* ---------------- Hero header ---------------- */
+  .hero {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.25rem;
+    border-radius: var(--radius);
+    background: linear-gradient(135deg, rgba(124, 156, 255, 0.22), rgba(94, 234, 212, 0.10) 70%), var(--surface);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow);
+  }
+  .hero-icon {
+    width: 52px; height: 52px; border-radius: 14px;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), #a78bfa);
+    color: #fff; font-size: 1.6rem;
+    box-shadow: 0 6px 18px rgba(124, 156, 255, 0.45);
+  }
+  .hero h1 { font-weight: 700; letter-spacing: -0.01em; }
+  .hero-sub { color: var(--text-muted); font-size: 0.92rem; }
+
+  /* ---------------- Cards ---------------- */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    transition: box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+    overflow: hidden;
+  }
+  .card:hover { box-shadow: var(--shadow-hover); border-color: var(--border-strong); }
+  .card-header {
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    font-weight: 600;
+    color: #ffffff !important;
+    padding: 0.8rem 1.1rem;
+  }
+  .card-header .hdr-icon {
+    display: inline-grid; place-items: center;
+    width: 30px; height: 30px; border-radius: 9px; margin-right: 0.55rem;
+    background: rgba(124, 156, 255, 0.18); color: var(--accent) !important;
+  }
+  .card-header .hdr-icon.amber { background: rgba(251, 191, 36, 0.16); color: var(--amber) !important; }
+  .card-header .hdr-icon.teal  { background: rgba(94, 234, 212, 0.15); color: var(--accent-2) !important; }
+  .card-header .hdr-icon.green { background: rgba(74, 222, 128, 0.15); color: var(--green) !important; }
+  .card-header .hdr-icon.slate { background: rgba(180, 191, 211, 0.14); color: var(--text-muted) !important; }
+  .card-body { padding: 1.1rem; }
+
+  /* Teams config card gets a subtle accent stripe so it's easy to spot */
+  .card-config { border-left: 4px solid var(--accent); }
+  .config-section-title {
+    font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--text-muted); margin-bottom: 0.75rem;
+  }
+  .config-pane {
+    background: var(--surface-sunk);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem;
+    height: 100%;
+  }
+
+  /* ---------------- Forms ---------------- */
+  .form-label { color: #dbe3f0; font-weight: 500; font-size: 0.9rem; }
+  .form-control, .form-select {
+    background-color: var(--surface-sunk) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--border-strong) !important;
+    border-radius: 10px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .form-control::placeholder { color: #8c97ad; }
+  .form-control:hover, .form-select:hover { border-color: rgba(124, 156, 255, 0.55) !important; }
+  .form-control:focus, .form-select:focus {
+    border-color: var(--accent) !important;
+    box-shadow: 0 0 0 0.22rem rgba(124, 156, 255, 0.25);
+  }
+  .form-control:disabled, .form-control[readonly] { opacity: 0.85; }
+  .input-group > .form-select { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+
+  /* ---------------- Buttons ---------------- */
+  .btn { border-radius: 10px; font-weight: 500; transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+  .btn:hover:not(:disabled) { transform: translateY(-1px); }
+  .btn:active:not(:disabled) { transform: translateY(0); }
+  .btn-primary {
+    background: linear-gradient(135deg, #6d8dff, #8b7cff); border: none;
+    box-shadow: 0 6px 16px rgba(109, 141, 255, 0.35);
+  }
+  .btn-primary:hover:not(:disabled) { box-shadow: 0 9px 22px rgba(109, 141, 255, 0.5); filter: brightness(1.06); }
+  .btn-success { box-shadow: 0 6px 14px rgba(25, 135, 84, 0.3); }
+  .btn-info    { box-shadow: 0 6px 14px rgba(13, 202, 240, 0.25); }
+  .btn-outline-warning:hover:not(:disabled), .btn-outline-primary:hover:not(:disabled),
+  .btn-outline-danger:hover:not(:disabled) { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25); }
+  .hero .btn-outline-light { border-color: var(--border-strong); }
+  .btn-outline-primary {
+    --bs-btn-color: #a9bbff; --bs-btn-border-color: rgba(124, 156, 255, 0.65);
+    --bs-btn-hover-bg: #7c9cff; --bs-btn-hover-border-color: #7c9cff; --bs-btn-hover-color: #111a33;
+    --bs-btn-active-bg: #6d8dff; --bs-btn-active-border-color: #6d8dff; --bs-btn-active-color: #111a33;
+  }
+  .btn-outline-warning { --bs-btn-hover-color: #2a1d00; }
+
+  /* All / None toggle buttons (classes are switched by the JS) */
+  .btn-toggle-select {
+    min-width: 76px; font-weight: 600; border-radius: 999px; padding: 0.25rem 0.9rem;
+  }
+  .btn-toggle-select.btn-light.active {
+    background: #e8eefc; color: #1f2a44; border-color: #e8eefc;
+    box-shadow: 0 4px 12px rgba(232, 238, 252, 0.25);
+  }
+  .btn-toggle-select.btn-outline-light { color: var(--text); border-color: var(--border-strong); }
+  .btn-toggle-select.btn-outline-light:hover { background: rgba(255, 255, 255, 0.10); color: #fff; }
+
+  /* ---------------- Selectable chips (bookmakers & competitions) ---------------- */
+  .badge-comp, .badge-bookmaker {
+    cursor: pointer;
+    user-select: none;
+    padding: 0.5em 1em;
+    font-weight: 500;
+    border-radius: 999px;
+    border-width: 1.5px;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+  }
+  .badge-bookmaker { color: var(--amber); border-color: rgba(251, 191, 36, 0.55); }
+  .badge-comp      { color: var(--accent-2); border-color: rgba(94, 234, 212, 0.5); }
+  .badge-comp:hover, .badge-bookmaker:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
+  }
+  .badge-bookmaker:hover { background: rgba(251, 191, 36, 0.12); color: var(--amber); }
+  .badge-comp:hover      { background: rgba(94, 234, 212, 0.12); color: var(--accent-2); }
+
+  .btn-check:checked + .badge-bookmaker {
+    background: linear-gradient(135deg, #fcd34d, #f59e0b); color: #2a1d00; border-color: transparent;
+    box-shadow: 0 6px 16px rgba(245, 158, 11, 0.35);
+  }
+  .btn-check:checked + .badge-comp {
+    background: linear-gradient(135deg, #5eead4, #38bdf8); color: #06222a; border-color: transparent;
+    box-shadow: 0 6px 16px rgba(56, 189, 248, 0.32);
+  }
+  .btn-check:checked + .badge-bookmaker::before,
+  .btn-check:checked + .badge-comp::before {
+    font-family: "bootstrap-icons"; content: "\F26E"; margin-right: 0.35em; font-size: 0.95em; vertical-align: -0.1em;
+  }
+  .btn-check:focus-visible + .badge-comp, .btn-check:focus-visible + .badge-bookmaker {
+    box-shadow: 0 0 0 0.22rem rgba(124, 156, 255, 0.35);
+  }
+
+  /* Disabled (unsupported by a selected bookmaker) -- class toggled by the JS */
+  .badge-comp.disabled-comp, .badge-bookmaker.disabled-bookmaker {
+    opacity: 0.38;
+    background-color: transparent !important;
+    color: #9aa5b8 !important;
+    border-color: rgba(154, 165, 184, 0.35) !important;
+    border-style: dashed;
+    box-shadow: none !important;
+    pointer-events: none;
+  }
+
+  .hint { color: var(--text-muted); font-size: 0.85rem; }
+  .hint i { color: var(--accent); }
+  small.text-secondary { color: var(--text-muted) !important; }
+
+  /* ---------------- Log (terminal look) ---------------- */
+  .terminal-bar { display: flex; gap: 6px; margin-right: 0.6rem; }
+  .terminal-bar span { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+  .terminal-bar span:nth-child(1) { background: #f87171; }
+  .terminal-bar span:nth-child(2) { background: #fbbf24; }
+  .terminal-bar span:nth-child(3) { background: #4ade80; }
+  #log {
+    background: #1d2331;
+    color: #86efac;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.82rem;
+    line-height: 1.55;
+    max-height: 300px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.9rem 1rem;
+    box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.25);
+  }
+  #log::-webkit-scrollbar, .table-responsive::-webkit-scrollbar, #existingAliasesBox::-webkit-scrollbar { width: 10px; height: 10px; }
+  #log::-webkit-scrollbar-thumb, .table-responsive::-webkit-scrollbar-thumb, #existingAliasesBox::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.16); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box;
+  }
+
+  /* ---------------- Results table (rendered by the JS) ---------------- */
+  #results .table {
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--text);
+    --bs-table-hover-bg: rgba(124, 156, 255, 0.10);
+    --bs-table-hover-color: #fff;
+    margin-bottom: 0;
+    border-collapse: separate; border-spacing: 0;
+  }
+  #results .table thead th {
+    background: var(--surface-2);
+    color: #fff;
+    font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    border-bottom: 1px solid var(--border-strong);
+    position: sticky; top: 0; z-index: 1;
+    padding: 0.8rem 0.9rem;
+  }
+  #results .table thead th:first-child { border-top-left-radius: 10px; }
+  #results .table thead th:last-child  { border-top-right-radius: 10px; }
+  #results .table td { border-color: var(--border); padding: 0.85rem 0.9rem; }
+  #results .table tbody tr { transition: background-color 0.15s ease; }
+  #results .table tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  #results .table td > div { padding: 1px 0; }
+  #results .table a { color: #a5b8ff; text-decoration: none; border-bottom: 1px dashed rgba(165, 184, 255, 0.6); }
+  #results .table a:hover { color: #fff; border-bottom-color: #fff; }
+  #results .badge.bg-secondary {
+    background: rgba(124, 156, 255, 0.18) !important; color: #c7d4ff;
+    border: 1px solid rgba(124, 156, 255, 0.35); font-weight: 600; padding: 0.45em 0.7em; border-radius: 8px;
+  }
+  .profit-cell { color: var(--green); font-weight: 700; }
+  #results .profit-cell { font-size: 1.02rem; white-space: nowrap; }
+  #results .profit-cell::before {
+    font-family: "bootstrap-icons"; content: "\F148"; margin-right: 0.25em; font-size: 0.85em;
+  }
+  .warn-row { background: rgba(245, 158, 11, 0.15) !important; }
+  /* Bootstrap's table colour rule is more specific than .profit-cell -- win it explicitly */
+  #results .table td.profit-cell { color: var(--green) !important; }
+  #results .text-secondary { color: #9aa6bb !important; }
+  #results:has(table) { padding: 0 !important; }      /* table fills its frame (no double border) */
+  #results .table thead th:first-child, #results .table thead th:last-child { border-radius: 0; }
+  .results-wrap { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .results-wrap .table-responsive { max-height: 640px; }
+
+  /* Aliases box (badges rendered by the JS) */
+  #existingAliasesBox {
+    min-height: 52px; max-height: 120px;
+    background: var(--surface-sunk);
+    border: 1px solid var(--border-strong) !important;
+    border-radius: 10px !important;
+  }
+  #existingAliasesBox .badge.bg-secondary {
+    background: rgba(94, 234, 212, 0.14) !important; color: #b8f5ea;
+    border: 1px solid rgba(94, 234, 212, 0.35); font-weight: 500; padding: 0.4em 0.6em; border-radius: 7px;
+  }
+
+  .spinner-border { width: 1rem; height: 1rem; }
+  #configStatusMsg:not(:empty) {
+    padding: 0.55rem 0.8rem; border-radius: 10px;
+    background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border);
+  }
+
+
+  /* ---------------- Results filter bar ---------------- */
+  .filter-bar {
+    background: var(--surface-sunk);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+    margin-bottom: 1rem;
+  }
+  .filter-bar .form-label { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+  .filter-bar .form-select, .filter-bar .form-control { font-size: 0.9rem; }
+  .profit-filter-value {
+    min-width: 92px; text-align: center;
+    font-weight: 700; color: var(--green) !important;
+  }
+  .form-range { height: 1.6rem; }
+  .form-range::-webkit-slider-runnable-track { background: rgba(255, 255, 255, 0.12); height: 6px; border-radius: 6px; }
+  .form-range::-webkit-slider-thumb {
+    background: linear-gradient(135deg, #4ade80, #22c55e); width: 18px; height: 18px; margin-top: -6px;
+    box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.18); border: none;
+  }
+  .form-range::-moz-range-track { background: rgba(255, 255, 255, 0.12); height: 6px; border-radius: 6px; }
+  .form-range::-moz-range-thumb { background: #22c55e; width: 18px; height: 18px; border: none; }
+  .filter-count {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    padding: 0.3rem 0.75rem; border-radius: 999px;
+    background: rgba(124, 156, 255, 0.15); border: 1px solid rgba(124, 156, 255, 0.35);
+    color: #c7d4ff; font-size: 0.85rem; font-weight: 600;
+  }
+  .filter-count.is-filtered { background: rgba(74, 222, 128, 0.14); border-color: rgba(74, 222, 128, 0.4); color: #bbf7d0; }
+  .btn-reset-filters { border-radius: 999px; }
+
+  /* Section fade-in */
+  .fade-up { animation: fadeUp 0.45s ease both; }
+  .fade-up:nth-child(2) { animation-delay: 0.05s; }
+  .fade-up:nth-child(3) { animation-delay: 0.10s; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .fade-up { animation: none; }
+    .btn:hover, .badge-comp:hover, .badge-bookmaker:hover { transform: none; }
+  }
+</style>
+</head>
+<body>
+
+<script id="scraperCompetitionsData" type="application/json">{{ scraper_competitions_json | safe }}</script>
+
+<div class="container py-4">
+
+  <!-- HERO / TITLE -->
+  <div class="hero fade-up">
+    <div class="d-flex align-items-center gap-3">
+      <div class="hero-icon"><i class="bi bi-graph-up-arrow"></i></div>
+      <div>
+        <h1 class="h3 mb-0">Odds Arbitrage Dashboard</h1>
+        <div class="hero-sub">Scrape bookmakers, compare odds, find guaranteed-profit combinations</div>
+      </div>
+    </div>
+    {% if not remote %}
+    <button class="btn btn-outline-light" type="button" data-bs-toggle="collapse" data-bs-target="#teamConfigCollapse">
+      <i class="bi bi-people me-1"></i> Teams Config
+    </button>
+    {% endif %}
+  </div>
+
+  {% if not remote %}
+  <!-- TEAMS CONFIGURATION MANAGER CARD -->
+  <div class="card card-config mb-4 fade-up">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span><span class="hdr-icon"><i class="bi bi-gear"></i></span>Teams Configuration Manager</span>
+      <button class="btn btn-sm btn-outline-light" type="button" data-bs-toggle="collapse" data-bs-target="#teamConfigCollapse">
+        <i class="bi bi-arrows-expand me-1"></i> Toggle Panel
+      </button>
+    </div>
+    <div class="collapse" id="teamConfigCollapse">
+      <div class="card-body">
+
+        <!-- Create Competition -->
+        <div class="config-section-title"><i class="bi bi-plus-square me-1"></i> New competition</div>
+        <div class="row g-2 align-items-end mb-4">
+          <div class="col-md-8">
+            <label class="form-label mb-1">New Competition Name</label>
+            <input type="text" class="form-control" id="newCompInput" placeholder="e.g. Premier_League">
+          </div>
+          <div class="col-md-4">
+            <button class="btn btn-success w-100" id="addCompBtn">
+              <i class="bi bi-plus-circle me-1"></i> Create Competition
+            </button>
+          </div>
+        </div>
+
+        <!-- Target Competition Selector + Delete Competition Button -->
+        <div class="config-section-title"><i class="bi bi-collection me-1"></i> Edit existing</div>
+        <div class="mb-3">
+          <label class="form-label mb-1">Select Target Competition</label>
+          <div class="input-group">
+            <select class="form-select border-secondary" id="targetCompSelect">
+              <option value="">-- Choose Competition --</option>
+            </select>
+            <button class="btn btn-outline-danger" id="deleteCompBtn" type="button" title="Delete entire competition">
+              <i class="bi bi-trash"></i> Delete Competition
+            </button>
+          </div>
+        </div>
+
+        <div class="row g-3">
+          <!-- Add / Edit Canonical Key -->
+          <div class="col-md-6">
+            <div class="config-pane">
+              <h6 class="mb-3"><i class="bi bi-key me-1 text-warning"></i> Add / Edit Canonical Key</h6>
+              <div class="mb-2">
+                <label class="form-label mb-1">Select Existing Key (or leave empty for new)</label>
+                <div class="input-group">
+                  <select class="form-select border-secondary" id="targetKeySelect">
+                    <option value="">-- New Key --</option>
+                  </select>
+                  <button class="btn btn-outline-danger" id="deleteKeyBtn" type="button" title="Delete key and aliases">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="mb-3">
+                <label class="form-label mb-1">Key Name / New Name</label>
+                <input type="text" class="form-control" id="keyNameInput" placeholder="Canonical team name">
+              </div>
+              <button class="btn btn-primary btn-sm w-100" id="saveKeyBtn">
+                <i class="bi bi-save me-1"></i> Save Key
+              </button>
+            </div>
+          </div>
+
+          <!-- Add & View Alias Values -->
+          <div class="col-md-6">
+            <div class="config-pane">
+              <h6 class="mb-3"><i class="bi bi-tags me-1 text-info"></i> Add Alias Values</h6>
+              <div class="mb-2">
+                <label class="form-label mb-1">Target Key</label>
+                <input type="text" class="form-control" id="selectedKeyDisplay" readonly disabled placeholder="Select a key on the left">
+              </div>
+
+              <!-- Existing Alias Values Container -->
+              <div class="mb-2">
+                <label class="form-label mb-1">Existing Aliases for Selected Key</label>
+                <div id="existingAliasesBox" class="p-2 border border-secondary rounded overflow-auto">
+                  <span class="text-muted small">No key selected</span>
+                </div>
+              </div>
+
+              <div class="mb-2">
+                <label class="form-label mb-1">New Aliases (comma-separated or single)</label>
+                <input type="text" class="form-control" id="aliasValuesInput" placeholder="e.g. Team FC, TFC, Team">
+              </div>
+              <button class="btn btn-info btn-sm w-100" id="addValuesBtn">
+                <i class="bi bi-tags me-1"></i> Add Alias Values
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="configStatusMsg" class="mt-3 small"></div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="row g-4 mb-4">
+    <!-- BOOKMAKERS CARD -->
+    <div class="col-md-6 fade-up">
+      <div class="card h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span><span class="hdr-icon amber"><i class="bi bi-bank2"></i></span>Bookmakers</span>
+          <div>
+            <button class="btn btn-sm btn-light active btn-toggle-select" id="toggleScrapersBtn">All</button>
+          </div>
+        </div>
+        <div class="card-body d-flex flex-wrap gap-2 align-content-start">
+          {% for s in scrapers %}
+            <input type="checkbox" class="btn-check scraper-cb" value="{{ s }}" id="sc-{{ s }}" checked autocomplete="off">
+            <label class="btn btn-outline-warning btn-sm badge-bookmaker text-capitalize" for="sc-{{ s }}">{{ s }}</label>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- COMPETITIONS CARD -->
+    <div class="col-md-6 fade-up">
+      <div class="card h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span><span class="hdr-icon teal"><i class="bi bi-trophy"></i></span>Competitions</span>
+          <div>
+            <button class="btn btn-sm btn-light active btn-toggle-select" id="toggleCompsBtn">None</button>
+          </div>
+        </div>
+        <div class="card-body d-flex flex-wrap gap-2 align-content-start">
+          {% for raw_key, display_label in competitions %}
+            <input type="checkbox" class="btn-check comp-cb" value="{{ raw_key }}" id="comp-{{ raw_key }}" autocomplete="off">
+            <label class="btn btn-outline-info btn-sm badge-comp" for="comp-{{ raw_key }}">{{ display_label }}</label>
+          {% endfor %}
+        </div>
+        <div class="card-body pt-0">
+          <div class="hint"><i class="bi bi-info-circle me-1"></i>Leave empty when running arbitrage-only to scan every stored competition.</div>
+          <div class="hint mt-1"><i class="bi bi-shield-check me-1"></i>Less competitions checked at once mean less probability of being detected.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-4 fade-up">
+    <div class="card-header"><span class="hdr-icon"><i class="bi bi-sliders"></i></span>Scrape Settings</div>
+    <div class="card-body row g-3 align-items-end">
+      {% if remote %}
+      <div class="col-12">
+        <label class="form-label mb-1" for="sitePassword"><i class="bi bi-key me-1"></i>Site password</label>
+        <input type="password" class="form-control" id="sitePassword" autocomplete="current-password">
+        <div class="hint mt-1">This starts a job on the shared runner. It is not a GitHub login.</div>
+      </div>
+      {% endif %}
+      <div class="col-sm-6 col-lg-3">
+        <label class="form-label mb-1"><i class="bi bi-hourglass-split me-1"></i>Min delay between competitions (sec)</label>
+        <input type="number" class="form-control" id="minDelay" value="4" min="1" step="1">
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <label class="form-label mb-1"><i class="bi bi-hourglass me-1"></i>Max delay between competitions (sec)</label>
+        <input type="number" class="form-control" id="maxDelay" value="10" min="1" step="1">
+      </div>
+      <div class="col-lg-auto ms-lg-auto d-flex flex-wrap gap-2">
+        <button class="btn btn-primary" id="scrapeBtn">
+          <span class="spinner-border spinner-border-sm d-none" id="scrapeSpinner"></span>
+          <i class="bi bi-cloud-download me-1"></i> Scrape + Run Arbitrage
+        </button>
+        <button class="btn btn-outline-warning" id="scrapeOnlyBtn">
+          <span class="spinner-border spinner-border-sm d-none" id="scrapeOnlySpinner"></span>
+          <i class="bi bi-download me-1"></i> Scrape Only
+        </button>
+        <button class="btn btn-outline-primary" id="arbOnlyBtn">
+          <span class="spinner-border spinner-border-sm d-none" id="arbSpinner"></span>
+          <i class="bi bi-calculator me-1"></i> Run Arbitrage Only
+        </button>
+        <button class="btn btn-outline-danger d-none" id="cancelScrapeBtn">
+          <i class="bi bi-x-circle me-1"></i> Cancel Scrape
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-4 fade-up">
+    <div class="card-header d-flex align-items-center">
+      <span class="terminal-bar"><span></span><span></span><span></span></span>
+      <span><span class="hdr-icon slate"><i class="bi bi-terminal"></i></span>Log</span>
+    </div>
+    <div class="card-body">
+      <pre id="log" class="mb-0">(no run yet)</pre>
+    </div>
+  </div>
+
+  <div class="card fade-up">
+    <div class="card-header"><span class="hdr-icon green"><i class="bi bi-cash-coin"></i></span>Arbitrage Opportunities</div>
+    <div class="card-body">
+      <!-- Filters: options are built from the opportunities that were found -->
+      <div id="resultsFilters" class="filter-bar d-none">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-6 col-lg-3">
+            <label class="form-label mb-1" for="filterCompetition"><i class="bi bi-trophy me-1"></i>Competition</label>
+            <select class="form-select" id="filterCompetition"></select>
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <label class="form-label mb-1" for="filterMarket"><i class="bi bi-bar-chart me-1"></i>Market</label>
+            <select class="form-select" id="filterMarket"></select>
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <label class="form-label mb-1" for="filterBookmaker"><i class="bi bi-bank2 me-1"></i>Bookmaker</label>
+            <select class="form-select" id="filterBookmaker"></select>
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <label class="form-label mb-1" for="filterSort"><i class="bi bi-sort-down me-1"></i>Sort by</label>
+            <select class="form-select" id="filterSort">
+              <option value="profit_desc">Profit: high to low</option>
+              <option value="profit_asc">Profit: low to high</option>
+              <option value="match">Match (A-Z)</option>
+              <option value="original">As found</option>
+            </select>
+          </div>
+          <div class="col-lg-7">
+            <label class="form-label mb-1" for="filterProfitRange"><i class="bi bi-graph-up-arrow me-1"></i>Minimum profit</label>
+            <div class="d-flex align-items-center gap-3">
+              <input type="range" class="form-range flex-grow-1" id="filterProfitRange" min="0" max="5" step="0.05" value="0">
+              <div class="input-group input-group-sm" style="width: 120px;">
+                <input type="number" class="form-control profit-filter-value" id="filterProfitInput" min="0" step="0.05" value="0">
+                <span class="input-group-text">%</span>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-5 d-flex align-items-center justify-content-lg-end gap-2 flex-wrap">
+            <span class="filter-count" id="filterCount"><i class="bi bi-funnel"></i> 0 / 0</span>
+            <button class="btn btn-sm btn-outline-light btn-reset-filters" id="resetFiltersBtn" type="button">
+              <i class="bi bi-arrow-counterclockwise me-1"></i> Reset filters
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="results-wrap">
+        <div id="results" class="text-secondary p-3">No results yet.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const ODDS_REMOTE = {% if remote %}true{% else %}false{% endif %};
+let remoteRunId = null;
+let remoteStop = false;
+
+function selectedValues(cls) {
+  return Array.from(document.querySelectorAll("." + cls))
+    .filter(cb => cb.checked)
+    .map(cb => cb.value);
+}
+
+function setBusy(btnId, spinnerId, busy) {
+  document.getElementById(btnId).disabled = busy;
+  document.getElementById(spinnerId).classList.toggle("d-none", !busy);
+}
+function setScrapeInProgress(inProgress) {
+  document.getElementById("cancelScrapeBtn").classList.toggle("d-none", !inProgress);
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function postJob(body) {
+  const res = await fetch("/api", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "The request failed.");
+  return data;
+}
+
+async function runRemote(mode, scrapers, competitions, minDelay, maxDelay) {
+  const password = (document.getElementById("sitePassword").value || "").trim();
+  if (!password) {
+    alert("Enter the site password first.");
+    return { error: "Enter the site password first." };
+  }
+  remoteStop = false;
+  const started = await postJob({
+    action: "dispatch",
+    password,
+    mode,
+    scrapers,
+    competitions,
+    min_delay: minDelay,
+    max_delay: maxDelay,
+  });
+  remoteRunId = started.run_id;
+  while (!remoteStop) {
+    const data = await postJob({ action: "result", password, run_id: remoteRunId });
+    if (data.status === "completed" || data.status === "cancelled" || data.status === "failure") {
+      return data;
+    }
+    document.getElementById("log").textContent = data.message || "Waiting for the runner...";
+    await sleep(5000);
+  }
+  return { cancelled: true, log: document.getElementById("log").textContent, opportunities: null };
+}
+
+function setRemoteBusy(busy) {
+  ["scrapeBtn", "scrapeOnlyBtn", "arbOnlyBtn"].forEach(id => {
+    document.getElementById(id).disabled = busy;
+  });
+}
+
+async function cancelScrape() {
+  document.getElementById("cancelScrapeBtn").disabled = true;
+  if (ODDS_REMOTE) {
+    remoteStop = true;
+    const password = (document.getElementById("sitePassword").value || "").trim();
+    let message = "Cancellation requested.";
+    if (password && remoteRunId) {
+      try {
+        const data = await postJob({ action: "cancel", password, run_id: remoteRunId });
+        message = data.message || message;
+      } catch (err) {
+        message = err.message;
+      }
+    }
+    appendLog(`\n[app] ${message}`);
+    document.getElementById("cancelScrapeBtn").disabled = false;
+    return;
+  }
+  const res = await fetch("/api/cancel", { method: "POST" });
+  const data = await res.json();
+  appendLog(`\n[app] ${data.message}`);
+  document.getElementById("cancelScrapeBtn").disabled = false;
+}
+document.getElementById("cancelScrapeBtn").addEventListener("click", cancelScrape);
+
+function appendLog(text) {
+  const log = document.getElementById("log");
+  log.textContent += (log.textContent === "(no run yet)" ? "" : "\n") + text;
+  log.scrollTop = log.scrollHeight;
+}
+
+function clearResults(message) {
+  document.getElementById("results").innerHTML = `<span class="text-secondary">${message}</span>`;
+}
+
+async function doScrape(scrapers, competitions, minDelay, maxDelay) {
+  const res = await fetch("/api/scrape", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ scrapers, competitions, min_delay: minDelay, max_delay: maxDelay })
+  });
+  return res.json();
+}
+
+async function runArbitrage(competitions) {
+  const res = await fetch("/api/arbitrage", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ competitions })
+  });
+  const data = await res.json();
+  appendLog(data.log || data.error || "");
+  renderResults(data.opportunities || []);
+}
+
+async function runScrapeThenArbitrage() {
+  const scrapers = selectedValues("scraper-cb");
+  const competitions = selectedValues("comp-cb");
+  const minDelay = parseFloat(document.getElementById("minDelay").value) || 4;
+  const maxDelay = parseFloat(document.getElementById("maxDelay").value) || 10;
+
+  if (!scrapers.length || !competitions.length) {
+    alert("Pick at least one bookmaker and one competition to scrape.");
+    return;
+  }
+
+  setBusy("scrapeBtn", "scrapeSpinner", true);
+  setScrapeInProgress(true);
+  if (ODDS_REMOTE) setRemoteBusy(true);
+  document.getElementById("log").textContent = ODDS_REMOTE
+    ? "Starting the job. A second click waits until this one finishes."
+    : "Scraping... real browser windows will open, this can take a while.";
+  clearResults("Scraping in progress...");
+
+  try {
+    const data = ODDS_REMOTE
+      ? await runRemote("both", scrapers, competitions, minDelay, maxDelay)
+      : await doScrape(scrapers, competitions, minDelay, maxDelay);
+    document.getElementById("log").textContent = data.log || data.error || "";
+    setScrapeInProgress(false);
+
+    if (ODDS_REMOTE) {
+      if (data.cancelled || data.status === "cancelled") {
+        clearResults("Scrape was cancelled -- results may be incomplete.");
+      } else if (data.error && !data.log) {
+        clearResults(data.error);
+      } else {
+        renderResults(data.opportunities || []);
+      }
+    } else if (!data.cancelled) {
+      await runArbitrage(competitions);
+    } else {
+      clearResults("Scrape was cancelled -- results may be incomplete.");
+    }
+  } catch (err) {
+    document.getElementById("log").textContent = err.message;
+    clearResults(err.message);
+    setScrapeInProgress(false);
+  } finally {
+    setBusy("scrapeBtn", "scrapeSpinner", false);
+    if (ODDS_REMOTE) setRemoteBusy(false);
+    remoteRunId = null;
+  }
+}
+
+async function runScrapeOnly() {
+  const scrapers = selectedValues("scraper-cb");
+  const competitions = selectedValues("comp-cb");
+  const minDelay = parseFloat(document.getElementById("minDelay").value) || 4;
+  const maxDelay = parseFloat(document.getElementById("maxDelay").value) || 10;
+
+  if (!scrapers.length || !competitions.length) {
+    alert("Pick at least one bookmaker and one competition to scrape.");
+    return;
+  }
+
+  setBusy("scrapeOnlyBtn", "scrapeOnlySpinner", true);
+  setScrapeInProgress(true);
+  if (ODDS_REMOTE) setRemoteBusy(true);
+  document.getElementById("log").textContent = ODDS_REMOTE
+    ? "Starting the scrape. The table is filled by Run Arbitrage Only."
+    : "Scraping only (no arbitrage check will run)...";
+  clearResults("Data was just re-scraped -- run \"Run Arbitrage Only\" to check it.");
+
+  try {
+    const data = ODDS_REMOTE
+      ? await runRemote("scrape", scrapers, competitions, minDelay, maxDelay)
+      : await doScrape(scrapers, competitions, minDelay, maxDelay);
+    document.getElementById("log").textContent = data.log || data.error || "";
+  } catch (err) {
+    document.getElementById("log").textContent = err.message;
+  } finally {
+    setScrapeInProgress(false);
+    setBusy("scrapeOnlyBtn", "scrapeOnlySpinner", false);
+    if (ODDS_REMOTE) setRemoteBusy(false);
+    remoteRunId = null;
+  }
+}
+
+async function runArbitrageOnly() {
+  const competitions = selectedValues("comp-cb"); // may be empty -> scans everything
+  setBusy("arbOnlyBtn", "arbSpinner", true);
+  if (ODDS_REMOTE) {
+    setRemoteBusy(true);
+    document.getElementById("log").textContent = "Starting the arbitrage check...";
+    try {
+      const data = await runRemote("score", [], competitions, 4, 10);
+      document.getElementById("log").textContent = data.log || data.error || "";
+      if (!(data.cancelled || data.status === "cancelled")) renderResults(data.opportunities || []);
+    } catch (err) {
+      document.getElementById("log").textContent = err.message;
+    } finally {
+      setBusy("arbOnlyBtn", "arbSpinner", false);
+      setRemoteBusy(false);
+      remoteRunId = null;
+    }
+    return;
+  }
+  document.getElementById("log").textContent = competitions.length
+    ? "Running arbitrage check on selected competitions..."
+    : "No competitions selected -- scanning ALL stored competitions...";
+  await runArbitrage(competitions);
+  setBusy("arbOnlyBtn", "arbSpinner", false);
+}
+
+// --- RESULTS + FILTERS ---
+// All opportunities from the last arbitrage run are kept here; the filters
+// only change what is SHOWN (no new scan, no server request).
+let allOpportunities = [];
+
+// "Handicap (-1.5)" -> "Handicap", "Totals (2.5)" -> "Totals", "1X2 Winner" stays.
+function marketType(opp) {
+  return (opp.market || "").replace(/\s*\(.*\)\s*$/, "").trim();
+}
+
+function oppBets(opp) {
+  return opp.bets ? opp.bets : [opp.option1_bet, opp.option2_bet];
+}
+
+function fillSelect(selectId, values, allLabel) {
+  const sel = document.getElementById(selectId);
+  const previous = sel.value;
+  sel.innerHTML = `<option value="">${allLabel}</option>`;
+  values.forEach(v => {
+    const opt = document.createElement("option");
+    opt.value = v;
+    opt.textContent = v.replace(/_/g, " ");
+    sel.appendChild(opt);
+  });
+  // Keep the user's previous choice if it still exists in the new results
+  sel.value = values.includes(previous) ? previous : "";
+}
+
+function setupFilters(opportunities) {
+  const uniqueSorted = arr => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, "el"));
+
+  const comps = uniqueSorted(opportunities.map(o => o.category));
+  const markets = uniqueSorted(opportunities.map(marketType));
+  const bookmakers = uniqueSorted(opportunities.flatMap(o => oppBets(o).filter(Boolean).map(b => b.bookmaker)));
+
+  fillSelect("filterCompetition", comps, `All competitions (${comps.length})`);
+  fillSelect("filterMarket", markets, `All markets (${markets.length})`);
+  fillSelect("filterBookmaker", bookmakers, `All bookmakers (${bookmakers.length})`);
+
+  // Slider range follows the results: 0 .. highest profit found (rounded up)
+  const maxProfit = Math.max(0, ...opportunities.map(o => Number(o.profit_pct) || 0));
+  const sliderMax = Math.max(0.5, Math.ceil(maxProfit * 20) / 20);
+  const range = document.getElementById("filterProfitRange");
+  const input = document.getElementById("filterProfitInput");
+  range.max = sliderMax;
+  if (Number(range.value) > sliderMax) { range.value = 0; input.value = 0; }
+}
+
+function applyFilters() {
+  const comp = document.getElementById("filterCompetition").value;
+  const market = document.getElementById("filterMarket").value;
+  const bookmaker = document.getElementById("filterBookmaker").value;
+  const minProfit = parseFloat(document.getElementById("filterProfitInput").value) || 0;
+  const sort = document.getElementById("filterSort").value;
+
+  let rows = allOpportunities.filter(o =>
+    (!comp || o.category === comp) &&
+    (!market || marketType(o) === market) &&
+    (!bookmaker || oppBets(o).some(b => b && b.bookmaker === bookmaker)) &&
+    (Number(o.profit_pct) || 0) >= minProfit
+  );
+
+  if (sort === "profit_desc") rows = [...rows].sort((a, b) => b.profit_pct - a.profit_pct);
+  else if (sort === "profit_asc") rows = [...rows].sort((a, b) => a.profit_pct - b.profit_pct);
+  else if (sort === "match") rows = [...rows].sort((a, b) => (a.match || "").localeCompare(b.match || "", "el"));
+
+  const isFiltered = rows.length !== allOpportunities.length;
+  const count = document.getElementById("filterCount");
+  count.innerHTML = `<i class="bi bi-funnel${isFiltered ? "-fill" : ""}"></i> Showing ${rows.length} / ${allOpportunities.length}`;
+  count.classList.toggle("is-filtered", isFiltered);
+
+  renderTable(rows);
+}
+
+function resetFilters() {
+  ["filterCompetition", "filterMarket", "filterBookmaker"].forEach(id => document.getElementById(id).value = "");
+  document.getElementById("filterSort").value = "profit_desc";
+  document.getElementById("filterProfitRange").value = 0;
+  document.getElementById("filterProfitInput").value = 0;
+  applyFilters();
+}
+
+// Called by runArbitrage() exactly as before
+function renderResults(opportunities) {
+  allOpportunities = opportunities || [];
+  const filters = document.getElementById("resultsFilters");
+
+  if (!allOpportunities.length) {
+    filters.classList.add("d-none");
+    document.getElementById("results").innerHTML = '<span class="text-secondary">No arbitrage opportunities found.</span>';
+    return;
+  }
+
+  filters.classList.remove("d-none");
+  setupFilters(allOpportunities);
+  applyFilters();
+}
+
+function renderTable(opportunities) {
+  const container = document.getElementById("results");
+  if (!opportunities.length) {
+    container.innerHTML = '<span class="text-secondary">No opportunities match the current filters.</span>';
+    return;
+  }
+
+  let html = `<div class="table-responsive"><table class="table table-hover align-middle">
+    <thead><tr>
+      <th>Category</th><th>Market</th><th>Match</th><th>Profit %</th><th>Bets</th>
+    </tr></thead><tbody>`;
+
+  for (const opp of opportunities) {
+    const betsList = opp.bets ? opp.bets : [opp.option1_bet, opp.option2_bet];
+    const rowClass = opp.same_bookmaker_warning ? "warn-row" : "";
+
+    const betsHtml = betsList.map(b => {
+      const bookmakerHtml = b.competition_url
+        ? `<a href="${b.competition_url}" target="_blank" rel="noopener noreferrer">${b.bookmaker}</a>`
+        : b.bookmaker;
+      return `<div>${b.stake} on <strong>${b.label}</strong> @ ${bookmakerHtml} <span class="text-secondary">(odds ${b.odds})</span></div>`;
+    }).join("");
+
+    html += `<tr class="${rowClass}">
+      <td><span class="badge bg-secondary">${opp.category || ""}</span></td>
+      <td>${opp.market || ""}</td>
+      <td>${opp.match || ""}</td>
+      <td class="profit-cell">${opp.profit_pct}%</td>
+      <td>${betsHtml}</td>
+    </tr>`;
+  }
+  html += "</tbody></table></div>";
+  container.innerHTML = html;
+}
+
+// Filter controls
+["filterCompetition", "filterMarket", "filterBookmaker", "filterSort"].forEach(id =>
+  document.getElementById(id).addEventListener("change", applyFilters));
+document.getElementById("filterProfitRange").addEventListener("input", e => {
+  document.getElementById("filterProfitInput").value = e.target.value;
+  applyFilters();
+});
+document.getElementById("filterProfitInput").addEventListener("input", e => {
+  const v = parseFloat(e.target.value) || 0;
+  const range = document.getElementById("filterProfitRange");
+  if (v > Number(range.max)) range.max = v;
+  range.value = v;
+  applyFilters();
+});
+document.getElementById("resetFiltersBtn").addEventListener("click", resetFilters);
+
+// TOGGLE BUTTON FUNCTIONALITY (ALL / NONE ALTERNATING)
+function setupToggleGroup(buttonId, checkboxSelector, initialMode = "All") {
+  const btn = document.getElementById(buttonId);
+  let currentRole = initialMode; // Stores whether clicking will result in 'All' or 'None' action
+
+  function updateButtonState() {
+    const checkboxes = Array.from(document.querySelectorAll(checkboxSelector)).filter(cb => !cb.disabled);
+    if (!checkboxes.length) return;
+
+    const checkedCount = checkboxes.filter(cb => cb.checked).length;
+    
+    btn.textContent = currentRole;
+
+    // Button stays highlighted ('clicked'/active) if current check state completely matches currentRole
+    if (currentRole === "All" && checkedCount === checkboxes.length) {
+      btn.classList.add("active", "btn-light");
+      btn.classList.remove("btn-outline-light");
+    } else if (currentRole === "None" && checkedCount === 0) {
+      btn.classList.add("active", "btn-light");
+      btn.classList.remove("btn-outline-light");
+    } else {
+      btn.classList.remove("active", "btn-light");
+      btn.classList.add("btn-outline-light");
+    }
+  }
+
+  btn.addEventListener("click", () => {
+    const checkboxes = Array.from(document.querySelectorAll(checkboxSelector)).filter(cb => !cb.disabled);
+    
+    if (currentRole === "All") {
+      checkboxes.forEach(cb => cb.checked = true);
+      currentRole = "None";
+    } else {
+      checkboxes.forEach(cb => cb.checked = false);
+      currentRole = "All";
+    }
+
+    if (checkboxSelector === ".scraper-cb") {
+      updateCompetitionAvailability();
+    }
+
+    updateButtonState();
+  });
+
+  // Attach change listener to checkboxes so manually picking breaks active highlight correctly
+  document.querySelectorAll(checkboxSelector).forEach(cb => {
+    cb.addEventListener("change", updateButtonState);
+  });
+
+  updateButtonState();
+  return updateButtonState;
+}
+
+const updateScrapersToggle = setupToggleGroup("toggleScrapersBtn", ".scraper-cb", "None");
+const updateCompsToggle = setupToggleGroup("toggleCompsBtn", ".comp-cb", "All");
+
+document.getElementById("scrapeBtn").addEventListener("click", runScrapeThenArbitrage);
+document.getElementById("scrapeOnlyBtn").addEventListener("click", runScrapeOnly);
+document.getElementById("arbOnlyBtn").addEventListener("click", runArbitrageOnly);
+
+const SCRAPER_COMPETITIONS = JSON.parse(document.getElementById("scraperCompetitionsData").textContent);
+
+function updateCompetitionAvailability() {
+  const checkedScrapers = selectedValues("scraper-cb");
+
+  // Intersection: only competitions supported by EVERY currently-checked
+  // scraper stay enabled. If any checked scraper doesn't cover a competition,
+  // scraping it would silently no-op for that scraper -- so disable it.
+  let supported = null;
+  checkedScrapers.forEach(name => {
+    const comps = new Set(SCRAPER_COMPETITIONS[name] || []);
+    if (supported === null) {
+      supported = comps;
+    } else {
+      supported = new Set([...supported].filter(c => comps.has(c)));
+    }
+  });
+
+  document.querySelectorAll(".comp-cb").forEach(cb => {
+    const isSupported = checkedScrapers.length === 0 ? true : supported.has(cb.value);
+    cb.disabled = !isSupported;
+
+    if (!isSupported) {
+      cb.checked = false;
+    }
+
+    const label = document.querySelector(`label[for="${cb.id}"]`);
+    if (label) {
+      label.classList.toggle("disabled-comp", !isSupported);
+    }
+  });
+
+  if (typeof updateCompsToggle === "function") {
+    updateCompsToggle();
+  }
+}
+
+document.querySelectorAll(".scraper-cb").forEach(cb => {
+  cb.addEventListener("change", updateCompetitionAvailability);
+});
+
+// Run once on load so the initial state is reflected correctly.
+updateCompetitionAvailability();
+
+// --- TEAMS CONFIG MANAGEMENT LOGIC ---
+if (!ODDS_REMOTE) {
+let localTeamsConfig = {};
+
+// English A-Z first, Greek Α-Ω second sorting function
+function sortAscEnGr(a, b) {
+  const isAEnglish = /^[A-Za-z]/.test(a);
+  const isBEnglish = /^[A-Za-z]/.test(b);
+
+  if (isAEnglish && !isBEnglish) return -1;
+  if (!isAEnglish && isBEnglish) return 1;
+
+  return a.localeCompare(b, "el");
+}
+
+async function fetchTeamsConfig() {
+  try {
+    const res = await fetch("/api/teams_config");
+    localTeamsConfig = await res.json();
+    populateCompSelect();
+  } catch (err) {
+    console.error("Failed to load teams config:", err);
+  }
+}
+
+function populateCompSelect() {
+  const compSelect = document.getElementById("targetCompSelect");
+  const currentVal = compSelect.value;
+  compSelect.innerHTML = '<option value="">-- Choose Competition --</option>';
+
+  Object.keys(localTeamsConfig).sort(sortAscEnGr).forEach(comp => {
+    const opt = document.createElement("option");
+    opt.value = comp;
+    opt.textContent = comp;
+    compSelect.appendChild(opt);
+  });
+
+  if (currentVal && localTeamsConfig[currentVal]) {
+    compSelect.value = currentVal;
+    populateKeySelect();
+  } else {
+    populateKeySelect();
+  }
+}
+
+function populateKeySelect() {
+  const comp = document.getElementById("targetCompSelect").value;
+  const keySelect = document.getElementById("targetKeySelect");
+  keySelect.innerHTML = '<option value="">-- New Key --</option>';
+
+  if (comp && localTeamsConfig[comp]) {
+    Object.keys(localTeamsConfig[comp]).sort(sortAscEnGr).forEach(key => {
+      const opt = document.createElement("option");
+      opt.value = key;
+      opt.textContent = key;
+      keySelect.appendChild(opt);
+    });
+  }
+  updateSelectedKeyDisplay();
+}
+
+function updateSelectedKeyDisplay() {
+  const comp = document.getElementById("targetCompSelect").value;
+  const selectedKey = document.getElementById("targetKeySelect").value;
+  const box = document.getElementById("existingAliasesBox");
+
+  document.getElementById("keyNameInput").value = selectedKey;
+  document.getElementById("selectedKeyDisplay").value = selectedKey;
+
+  if (comp && selectedKey && localTeamsConfig[comp] && localTeamsConfig[comp][selectedKey]) {
+    const aliases = localTeamsConfig[comp][selectedKey];
+    box.innerHTML = aliases.map(a => `<span class="badge bg-secondary me-1 mb-1">${a}</span>`).join("");
+  } else {
+    box.innerHTML = '<span class="text-muted small">No key selected</span>';
+  }
+}
+
+document.getElementById("targetCompSelect").addEventListener("change", () => {
+  document.getElementById("aliasValuesInput").value = ""; // Clear aliases field
+  populateKeySelect();
+  showConfigStatus("");
+});
+
+document.getElementById("targetKeySelect").addEventListener("change", () => {
+  document.getElementById("aliasValuesInput").value = ""; // Clear aliases field on key change
+  updateSelectedKeyDisplay();
+  showConfigStatus("");
+});
+
+function showConfigStatus(msg, isError = false) {
+  const el = document.getElementById("configStatusMsg");
+  el.className = isError ? "mt-3 text-danger small" : "mt-3 text-info small";
+  el.textContent = msg;
+}
+
+// 1) Add Competition
+document.getElementById("addCompBtn").addEventListener("click", async () => {
+  const compName = document.getElementById("newCompInput").value.trim();
+  if (!compName) return showConfigStatus("Please enter a competition name.", true);
+
+  const res = await fetch("/api/teams_config/competition", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ competition: compName })
+  });
+  const data = await res.json();
+  if (data.error) return showConfigStatus(data.error, true);
+
+  localTeamsConfig = data.config;
+  populateCompSelect();
+  document.getElementById("targetCompSelect").value = compName;
+  populateKeySelect();
+  document.getElementById("newCompInput").value = "";
+  document.getElementById("aliasValuesInput").value = ""; // Clear aliases field
+  showConfigStatus(data.message);
+});
+
+// 2) Delete Competition
+document.getElementById("deleteCompBtn").addEventListener("click", async () => {
+  const comp = document.getElementById("targetCompSelect").value;
+  if (!comp) return showConfigStatus("Please select a competition to delete.", true);
+
+  if (!confirm(`Are you sure you want to delete competition '${comp}' and all its keys?`)) return;
+
+  const res = await fetch("/api/teams_config/competition", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ competition: comp })
+  });
+  const data = await res.json();
+  if (data.error) return showConfigStatus(data.error, true);
+
+  // Update local config store
+  localTeamsConfig = data.config;
+
+  // 1. Reset target competition dropdown value
+  const compSelect = document.getElementById("targetCompSelect");
+  compSelect.value = "";
+
+  // 2. Re-populate dropdown to remove the deleted competition
+  populateCompSelect();
+
+  // 3. Clear all dependent input fields and displays
+  document.getElementById("keyNameInput").value = "";
+  document.getElementById("selectedKeyDisplay").value = "";
+  document.getElementById("aliasValuesInput").value = "";
+  document.getElementById("existingAliasesBox").innerHTML = '<span class="text-muted small">No key selected</span>';
+
+  showConfigStatus(data.message);
+});
+
+// 3) Save Key
+document.getElementById("saveKeyBtn").addEventListener("click", async () => {
+  const comp = document.getElementById("targetCompSelect").value;
+  const originalKey = document.getElementById("targetKeySelect").value;
+  const keyInput = document.getElementById("keyNameInput").value.trim();
+
+  if (!comp) return showConfigStatus("Please select a competition first.", true);
+  if (!keyInput) return showConfigStatus("Please enter a key name.", true);
+
+  const payload = {
+    competition: comp,
+    key: originalKey || keyInput,
+    new_key: originalKey ? keyInput : ""
+  };
+
+  const res = await fetch("/api/teams_config/key", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (data.error) return showConfigStatus(data.error, true);
+
+  localTeamsConfig = data.config;
+  populateKeySelect();
+  document.getElementById("targetKeySelect").value = keyInput;
+  updateSelectedKeyDisplay();
+  showConfigStatus(data.message);
+});
+
+// 4) Delete Key
+document.getElementById("deleteKeyBtn").addEventListener("click", async () => {
+  const comp = document.getElementById("targetCompSelect").value;
+  const key = document.getElementById("targetKeySelect").value;
+
+  if (!comp || !key) return showConfigStatus("Please select a valid key to delete.", true);
+  if (!confirm(`Are you sure you want to delete key '${key}' and all its alias values?`)) return;
+
+  const res = await fetch("/api/teams_config/key", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ competition: comp, key: key })
+  });
+  const data = await res.json();
+  if (data.error) return showConfigStatus(data.error, true);
+
+  localTeamsConfig = data.config;
+  populateKeySelect();
+  showConfigStatus(data.message);
+});
+
+// 5) Add Alias Values with Frontend Duplicate Block
+document.getElementById("addValuesBtn").addEventListener("click", async () => {
+  const comp = document.getElementById("targetCompSelect").value;
+  const key = document.getElementById("selectedKeyDisplay").value;
+  const rawValues = document.getElementById("aliasValuesInput").value;
+
+  if (!comp || !key) return showConfigStatus("Please select a competition and key.", true);
+
+  const values = rawValues.split(",").map(v => v.trim()).filter(Boolean);
+  if (!values.length) return showConfigStatus("Please enter at least one alias value.", true);
+
+  const existing = localTeamsConfig[comp]?.[key] || [];
+  const duplicates = values.filter(v => existing.includes(v));
+
+  if (duplicates.length > 0) {
+    return showConfigStatus(`Alias already exists: ${duplicates.join(", ")}`, true);
+  }
+
+  const res = await fetch("/api/teams_config/values", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ competition: comp, key: key, values: values })
+  });
+  const data = await res.json();
+  if (data.error) return showConfigStatus(data.error, true);
+
+  localTeamsConfig = data.config;
+  document.getElementById("aliasValuesInput").value = "";
+  updateSelectedKeyDisplay();
+  showConfigStatus(data.message);
+});
+
+// Initialize on page load
+fetchTeamsConfig();
+}
+</script>
+
+</body>
+</html>

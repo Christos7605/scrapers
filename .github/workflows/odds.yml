@@ -1,0 +1,82 @@
+name: Odds job
+
+run-name: ${{ github.event.client_payload.run_id }}
+
+on:
+  repository_dispatch:
+    types: [odds]
+
+# One scrape at a time. Later clicks wait, up to 100, and then run in order.
+concurrency:
+  group: odds-job
+  cancel-in-progress: false
+  queue: max
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-scrape.txt
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}
+
+      - name: Install the scrapers
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-scrape.txt
+          playwright install --with-deps chromium
+          sudo apt-get update
+          sudo apt-get install -y xvfb fonts-noto-core
+
+      - name: Restore the previous odds
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ODDS_KEY: ${{ secrets.ODDS_KEY }}
+        run: python restore_odds.py
+
+      - name: Run the job
+        env:
+          MODE: ${{ github.event.client_payload.mode }}
+          SCRAPERS: ${{ github.event.client_payload.scrapers }}
+          COMPETITIONS: ${{ github.event.client_payload.competitions }}
+          MIN_DELAY: ${{ github.event.client_payload.min_delay }}
+          MAX_DELAY: ${{ github.event.client_payload.max_delay }}
+          ODDS_KEY: ${{ secrets.ODDS_KEY }}
+        run: xvfb-run -a python job_runner.py
+
+      - name: Encrypt the result
+        if: always()
+        env:
+          ODDS_KEY: ${{ secrets.ODDS_KEY }}
+        run: python seal_outputs.py
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-${{ github.event.client_payload.run_id }}
+          path: output/result.bin
+          if-no-files-found: warn
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: odds-db
+          path: output/odds.bin
+          if-no-files-found: ignore
+          retention-days: 30

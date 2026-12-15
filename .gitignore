@@ -1,0 +1,9 @@
+Databases/
+__pycache__/
+*.py[cod]
+.env
+.venv/
+venv/
+public/
+output/
+db_comparison.md
