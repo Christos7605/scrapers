@@ -1,11 +1,13 @@
 """Starts a job, reads its result, or cancels it. The password and the GitHub token stay here."""
 
+import hashlib
 import hmac
 import io
 import json
 import os
 import re
 import sys
+import time
 import uuid
 import zipfile
 from http.server import BaseHTTPRequestHandler
@@ -20,6 +22,8 @@ RUN_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 SCRAPERS = {"stoiximan", "superbet", "novibet", "elabet"}
 MODES = {"both", "scrape", "score"}
 COMPETITION = re.compile(r"^[A-Za-z0-9_]+$")
+COOKIE_NAME = "odds_session"
+COOKIE_MAX_AGE = 30 * 24 * 60 * 60
 
 
 def _password_ok(given):
@@ -27,6 +31,47 @@ def _password_ok(given):
     if not expected or not isinstance(given, str) or not given:
         return False
     return hmac.compare_digest(given, expected)
+
+
+def _sign(expiry):
+    secret = os.environ.get("SITE_PASSWORD") or ""
+    return hmac.new(secret.encode("utf-8"), expiry.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _make_cookie_value():
+    expiry = str(int(time.time()) + COOKIE_MAX_AGE)
+    return f"{expiry}.{_sign(expiry)}"
+
+
+def _cookie_token(header):
+    if not isinstance(header, str):
+        return ""
+    for part in header.split(";"):
+        name, _, value = part.strip().partition("=")
+        if name == COOKIE_NAME:
+            return value
+    return ""
+
+
+def _cookie_ok(header):
+    if not (os.environ.get("SITE_PASSWORD") or ""):
+        return False
+    token = _cookie_token(header)
+    expiry, dot, signature = token.partition(".")
+    if not dot or not expiry.isdigit() or not signature:
+        return False
+    if int(expiry) < time.time():
+        return False
+    expected = _sign(expiry)
+    if len(signature) != len(expected):
+        return False
+    return hmac.compare_digest(signature, expected)
+
+
+def _cookie_header(value, max_age):
+    return (
+        f"{COOKIE_NAME}={value}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age={max_age}"
+    )
 
 
 def _config():
@@ -178,10 +223,22 @@ class handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
         except json.JSONDecodeError:
             body = {}
-        if not isinstance(body, dict) or not _password_ok(body.get("password")):
-            self._send(401, {"error": "Wrong password."})
+        if not isinstance(body, dict):
+            self._send(400, {"error": "Unknown request."})
             return
         action = body.get("action")
+        cookie_header = self.headers.get("Cookie")
+        if action == "logout":
+            self._send(200, {"signed_in": False}, "clear")
+            return
+        by_password = _password_ok(body.get("password"))
+        by_cookie = _cookie_ok(cookie_header)
+        if action == "session":
+            self._send(200 if by_cookie else 401, {"signed_in": by_cookie}, "set" if by_cookie else None)
+            return
+        if not by_password and not by_cookie:
+            self._send(401, {"error": "Wrong password."})
+            return
         try:
             if action == "dispatch":
                 status, payload = _dispatch(body)
@@ -193,12 +250,16 @@ class handler(BaseHTTPRequestHandler):
                 status, payload = 400, {"error": "Unknown request."}
         except Exception as exc:
             status, payload = 500, {"error": str(exc)}
-        self._send(status, payload)
+        self._send(status, payload, "set")
 
-    def _send(self, status, payload):
+    def _send(self, status, payload, cookie=None):
         raw = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
+        if cookie == "set":
+            self.send_header("Set-Cookie", _cookie_header(_make_cookie_value(), COOKIE_MAX_AGE))
+        elif cookie == "clear":
+            self.send_header("Set-Cookie", _cookie_header("", 0))
         self.end_headers()
         self.wfile.write(raw)

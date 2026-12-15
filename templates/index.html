@@ -335,7 +335,7 @@
   }
 </style>
 </head>
-<body>
+<body data-odds-remote="{% if remote %}true{% else %}false{% endif %}">
 
 <script id="scraperCompetitionsData" type="application/json">{{ scraper_competitions_json | safe }}</script>
 
@@ -503,10 +503,14 @@
     <div class="card-header"><span class="hdr-icon"><i class="bi bi-sliders"></i></span>Scrape Settings</div>
     <div class="card-body row g-3 align-items-end">
       {% if remote %}
-      <div class="col-12">
+      <div class="col-12" id="sitePasswordRow">
         <label class="form-label mb-1" for="sitePassword"><i class="bi bi-key me-1"></i>Site password</label>
         <input type="password" class="form-control" id="sitePassword" autocomplete="current-password">
-        <div class="hint mt-1">This starts a job on the shared runner. It is not a GitHub login.</div>
+        <div class="hint mt-1">Enter it once on this browser. It is remembered for 30 days. It is not a GitHub login.</div>
+      </div>
+      <div class="col-12 d-none" id="siteSignedIn">
+        <div class="hint"><i class="bi bi-check-circle me-1"></i>This browser is signed in for 30 days.</div>
+        <button class="btn btn-sm btn-outline-light mt-2" id="forgetBrowserBtn" type="button">Forget this browser</button>
       </div>
       {% endif %}
       <div class="col-sm-6 col-lg-3">
@@ -603,9 +607,10 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-const ODDS_REMOTE = {% if remote %}true{% else %}false{% endif %};
+const ODDS_REMOTE = document.body.dataset.oddsRemote === "true";
 let remoteRunId = null;
 let remoteStop = false;
+let remoteSignedIn = false;
 
 function selectedValues(cls) {
   return Array.from(document.querySelectorAll("." + cls))
@@ -636,25 +641,36 @@ async function postJob(body) {
   return data;
 }
 
+function showSignedIn(on) {
+  remoteSignedIn = on;
+  const passwordRow = document.getElementById("sitePasswordRow");
+  const signedIn = document.getElementById("siteSignedIn");
+  if (passwordRow) passwordRow.classList.toggle("d-none", on);
+  if (signedIn) signedIn.classList.toggle("d-none", !on);
+}
+
 async function runRemote(mode, scrapers, competitions, minDelay, maxDelay) {
-  const password = (document.getElementById("sitePassword").value || "").trim();
-  if (!password) {
+  const typed = (document.getElementById("sitePassword").value || "").trim();
+  if (!typed && !remoteSignedIn) {
     alert("Enter the site password first.");
     return { error: "Enter the site password first." };
   }
   remoteStop = false;
   const started = await postJob({
     action: "dispatch",
-    password,
+    password: remoteSignedIn ? "" : typed,
     mode,
     scrapers,
     competitions,
     min_delay: minDelay,
     max_delay: maxDelay,
   });
+  showSignedIn(true);
+  const passwordField = document.getElementById("sitePassword");
+  if (passwordField) passwordField.value = "";
   remoteRunId = started.run_id;
   while (!remoteStop) {
-    const data = await postJob({ action: "result", password, run_id: remoteRunId });
+    const data = await postJob({ action: "result", password: "", run_id: remoteRunId });
     if (data.status === "completed" || data.status === "cancelled" || data.status === "failure") {
       return data;
     }
@@ -674,11 +690,15 @@ async function cancelScrape() {
   document.getElementById("cancelScrapeBtn").disabled = true;
   if (ODDS_REMOTE) {
     remoteStop = true;
-    const password = (document.getElementById("sitePassword").value || "").trim();
+    const typed = (document.getElementById("sitePassword").value || "").trim();
     let message = "Cancellation requested.";
-    if (password && remoteRunId) {
+    if (remoteRunId && (typed || remoteSignedIn)) {
       try {
-        const data = await postJob({ action: "cancel", password, run_id: remoteRunId });
+        const data = await postJob({
+          action: "cancel",
+          password: remoteSignedIn ? "" : typed,
+          run_id: remoteRunId,
+        });
         message = data.message || message;
       } catch (err) {
         message = err.message;
@@ -694,6 +714,23 @@ async function cancelScrape() {
   document.getElementById("cancelScrapeBtn").disabled = false;
 }
 document.getElementById("cancelScrapeBtn").addEventListener("click", cancelScrape);
+
+if (ODDS_REMOTE) {
+  const forgetBrowserBtn = document.getElementById("forgetBrowserBtn");
+  forgetBrowserBtn.addEventListener("click", async () => {
+    try {
+      await postJob({ action: "logout" });
+    } catch (err) {
+      return;
+    }
+    const passwordField = document.getElementById("sitePassword");
+    if (passwordField) passwordField.value = "";
+    showSignedIn(false);
+  });
+  postJob({ action: "session" })
+    .then(data => { if (data.signed_in) showSignedIn(true); })
+    .catch(() => {});
+}
 
 function appendLog(text) {
   const log = document.getElementById("log");
