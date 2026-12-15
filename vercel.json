@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "uv pip install -r requirements.txt",
-  "buildCommand": "python build_site.py",
+  "installCommand": "uv venv /tmp/odds-venv && uv pip install --python /tmp/odds-venv/bin/python -r requirements.txt",
+  "buildCommand": "/tmp/odds-venv/bin/python build_site.py",
+  "outputDirectory": "public",
   "framework": null
 }
