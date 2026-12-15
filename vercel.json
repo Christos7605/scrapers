@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "pip install -r requirements.txt",
+  "installCommand": "uv pip install -r requirements.txt",
   "buildCommand": "python build_site.py",
   "framework": null
 }
